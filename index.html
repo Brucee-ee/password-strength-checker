@@ -38,6 +38,10 @@
             font-size: 13px;
         }
 
+        .input-wrapper {
+            margin-bottom: 25px;
+        }
+
         input[type="password"],
         input[type="text"] {
             width: 100%;
@@ -49,6 +53,10 @@
             font-family: 'Courier New', monospace;
         }
 
+        input:focus {
+            outline: 2px solid #00ff00;
+        }
+
         .toggle-btn {
             background: #1a1a1a;
             border: 1px solid #00ff00;
@@ -57,7 +65,6 @@
             cursor: pointer;
             font-family: 'Courier New', monospace;
             margin-top: 5px;
-            margin-bottom: 20px;
             font-size: 12px;
         }
 
@@ -71,6 +78,7 @@
             border: 1px solid #444;
             height: 30px;
             margin-bottom: 20px;
+            position: relative;
         }
 
         .strength-bar {
@@ -124,6 +132,57 @@
             content: "[✗] ";
             color: #ff4444;
         }
+
+        .roast {
+            background: #1a1a1a;
+            border: 2px solid #ff4444;
+            color: #ff4444;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .roast::before {
+            content: "WARNING: ";
+            font-weight: bold;
+        }
+
+        .patterns {
+            background: #1a1a1a;
+            border: 1px solid #ff4444;
+            padding: 15px;
+            margin-top: 15px;
+            font-size: 13px;
+        }
+
+        .patterns-title {
+            color: #ff4444;
+            margin-bottom: 10px;
+        }
+
+        .pattern-item {
+            color: #ff4444;
+            margin: 3px 0;
+            padding-left: 15px;
+        }
+
+        .pattern-item::before {
+            content: "• ";
+        }
+
+        .footer {
+            text-align: center;
+            color: #666;
+            font-size: 11px;
+            margin-top: 30px;
+            border-top: 1px solid #444;
+            padding-top: 15px;
+        }
+
+        .footer a {
+            color: #00ff00;
+            text-decoration: none;
+        }
     </style>
 </head>
 <body>
@@ -131,12 +190,16 @@
         <h1>Password Strength Checker</h1>
         <p class="subtitle">entropy calc + RTX 4090 crack time estimator</p>
 
-        <input type="password" id="password" placeholder="type password here...">
-        <button class="toggle-btn" onclick="toggleVisibility()">show/hide</button>
+        <div class="input-wrapper">
+            <input type="password" id="password" placeholder="type password here..." autocomplete="off">
+            <button class="toggle-btn" onclick="toggleVisibility()">show/hide</button>
+        </div>
 
         <div class="strength-bar-container">
             <div class="strength-bar" id="strengthBar"></div>
         </div>
+
+        <div id="roastContainer"></div>
 
         <div class="stats">
             <div class="stats-line">entropy: <span id="entropy">0 bits</span></div>
@@ -147,15 +210,25 @@
         <div class="feedback" id="feedback">
             <div class="feedback-line">enter password to start...</div>
         </div>
+
+        <div id="patternsContainer"></div>
+
+        <div class="footer">
+            made by <a href="https://github.com/Brucee-ee" target="_blank">luke</a> // 
+            cs @ swansea uni
+        </div>
     </div>
 
     <script>
+        // global vars
         const passwordInput = document.getElementById('password');
         const strengthBar = document.getElementById('strengthBar');
         const entropyDisplay = document.getElementById('entropy');
         const crackTimeDisplay = document.getElementById('crackTime');
         const lengthDisplay = document.getElementById('length');
         const feedbackContainer = document.getElementById('feedback');
+        const roastContainer = document.getElementById('roastContainer');
+        const patternsContainer = document.getElementById('patternsContainer');
 
         let isVisible = false;
 
@@ -165,42 +238,124 @@
         }
 
         passwordInput.addEventListener('input', (e) => {
-            const password = e.target.value;
-            
+            analyzePassword(e.target.value);
+        });
+
+        // calculate shannon entropy
+        function calculateEntropy(password) {
+            if (!password) return 0;
+
+            let poolSize = 0;
+            if (/[a-z]/.test(password)) poolSize += 26;
+            if (/[A-Z]/.test(password)) poolSize += 26;
+            if (/[0-9]/.test(password)) poolSize += 10;
+            if (/[^a-zA-Z0-9]/.test(password)) poolSize += 32; // special chars
+
+            return password.length * Math.log2(poolSize);
+        }
+
+        // estimate crack time against RTX 4090
+        // ~100 billion MD5 hashes per second
+        function estimateCrackTime(entropy) {
+            const hashesPerSecond = 100_000_000_000;
+            const combinations = Math.pow(2, entropy);
+            const seconds = combinations / hashesPerSecond;
+
+            if (seconds < 1) return 'instant';
+            if (seconds < 60) return `${Math.round(seconds)}s`;
+            if (seconds < 3600) return `${Math.round(seconds / 60)}m`;
+            if (seconds < 86400) return `${Math.round(seconds / 3600)}h`;
+            if (seconds < 31536000) return `${Math.round(seconds / 86400)} days`;
+            if (seconds < 31536000 * 100) return `${Math.round(seconds / 31536000)} years`;
+            return `${(seconds / 31536000).toExponential(2)} years`;
+        }
+
+        // look for common attack patterns
+        function detectPatterns(password) {
+            const patterns = [];
+
+            // leet speak
+            if (/[a@][45s$][s$5][w\/\/][o0][r|2][d]/.test(password.toLowerCase())) {
+                patterns.push('leet speak detected (attackers know this)');
+            }
+
+            // sequential
+            if (/abc|bcd|123|234|345|456|567|678|789/.test(password.toLowerCase())) {
+                patterns.push('sequential chars (abc, 123)');
+            }
+
+            // repeated
+            if (/(.)\1{2,}/.test(password)) {
+                patterns.push('repeated characters');
+            }
+
+            // keyboard patterns
+            if (/qwerty|asdf|zxcv/i.test(password)) {
+                patterns.push('keyboard pattern');
+            }
+
+            // years
+            if (/19\d{2}|20\d{2}/.test(password)) {
+                patterns.push('contains year (probably birth year)');
+            }
+
+            // common words (basic check)
+            const badWords = ['password', 'admin', 'user', 'login', 'welcome'];
+            badWords.forEach(word => {
+                if (password.toLowerCase().includes(word)) {
+                    patterns.push(`common word: "${word}"`);
+                }
+            });
+
+            return patterns;
+        }
+
+        // generate roast message for weak passwords
+        function getRoast(entropy, patterns) {
+            if (entropy < 28) {
+                const roasts = [
+                    "this is embarrassingly weak",
+                    "my grandma could crack this on her nokia",
+                    "did you just mash the keyboard with one finger",
+                    "a dictionary attack is overkill for this",
+                    "this password has the strength of wet paper"
+                ];
+                return roasts[Math.floor(Math.random() * roasts.length)];
+            }
+
+            if (patterns.length > 0 && entropy < 50) {
+                if (patterns.some(p => p.includes('leet speak'))) {
+                    return "replacing letters with numbers doesn't fool anyone anymore";
+                }
+                if (patterns.some(p => p.includes('year'))) {
+                    return "adding your birth year doesn't make it secure";
+                }
+            }
+
+            return null;
+        }
+
+        // main analysis function
+        function analyzePassword(password) {
             if (!password) {
+                // reset everything
                 strengthBar.style.width = '0%';
                 strengthBar.className = 'strength-bar';
                 entropyDisplay.textContent = '0 bits';
                 crackTimeDisplay.textContent = 'instant';
                 lengthDisplay.textContent = '0';
                 feedbackContainer.innerHTML = '<div class="feedback-line">enter password to start...</div>';
+                roastContainer.innerHTML = '';
+                patternsContainer.innerHTML = '';
                 return;
             }
 
-            // calculate entropy
-            let poolSize = 0;
-            if (/[a-z]/.test(password)) poolSize += 26;
-            if (/[A-Z]/.test(password)) poolSize += 26;
-            if (/[0-9]/.test(password)) poolSize += 10;
-            if (/[^a-zA-Z0-9]/.test(password)) poolSize += 32;
+            const entropy = calculateEntropy(password);
+            const crackTime = estimateCrackTime(entropy);
+            const patterns = detectPatterns(password);
+            const roast = getRoast(entropy, patterns);
 
-            const entropy = password.length * Math.log2(poolSize);
-            
-            // crack time
-            const hashesPerSecond = 100_000_000_000;
-            const combinations = Math.pow(2, entropy);
-            const seconds = combinations / hashesPerSecond;
-
-            let crackTime;
-            if (seconds < 1) crackTime = 'instant';
-            else if (seconds < 60) crackTime = `${Math.round(seconds)}s`;
-            else if (seconds < 3600) crackTime = `${Math.round(seconds / 60)}m`;
-            else if (seconds < 86400) crackTime = `${Math.round(seconds / 3600)}h`;
-            else if (seconds < 31536000) crackTime = `${Math.round(seconds / 86400)} days`;
-            else if (seconds < 31536000 * 100) crackTime = `${Math.round(seconds / 31536000)} years`;
-            else crackTime = `${(seconds / 31536000).toExponential(2)} years`;
-
-            // strength bar
+            // update strength bar
             let strength = 'weak';
             let percentage = 0;
 
@@ -224,12 +379,12 @@
             strengthBar.style.width = `${percentage}%`;
             strengthBar.className = `strength-bar ${strength}`;
 
-            // update displays
+            // update stats
             entropyDisplay.textContent = `${Math.round(entropy)} bits`;
             crackTimeDisplay.textContent = crackTime;
             lengthDisplay.textContent = password.length;
 
-            // feedback
+            // build feedback
             let feedbackHTML = '';
             
             feedbackHTML += `<div class="feedback-line ${password.length >= 12 ? 'good' : 'bad'}">
@@ -253,7 +408,27 @@
             </div>`;
 
             feedbackContainer.innerHTML = feedbackHTML;
-        });
+
+            // show roast if applicable
+            if (roast) {
+                roastContainer.innerHTML = `<div class="roast">${roast}</div>`;
+            } else {
+                roastContainer.innerHTML = '';
+            }
+
+            // show detected patterns
+            if (patterns.length > 0) {
+                let patternsHTML = '<div class="patterns">';
+                patternsHTML += '<div class="patterns-title">detected patterns:</div>';
+                patterns.forEach(pattern => {
+                    patternsHTML += `<div class="pattern-item">${pattern}</div>`;
+                });
+                patternsHTML += '</div>';
+                patternsContainer.innerHTML = patternsHTML;
+            } else {
+                patternsContainer.innerHTML = '';
+            }
+        }
     </script>
 </body>
 </html>
