@@ -32,6 +32,12 @@
             content: ">> ";
         }
 
+        .subtitle {
+            color: #888;
+            margin-bottom: 25px;
+            font-size: 13px;
+        }
+
         input[type="password"] {
             width: 100%;
             padding: 10px;
@@ -40,13 +46,66 @@
             background: #1a1a1a;
             color: #00ff00;
             font-family: 'Courier New', monospace;
+            margin-bottom: 20px;
+        }
+
+        .stats {
+            background: #1a1a1a;
+            border: 1px solid #444;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .stats-line {
+            margin: 5px 0;
+            color: #00ff00;
+        }
+
+        .stats-line span {
+            color: #888;
         }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Password Strength Checker</h1>
+        <p class="subtitle">entropy calc + RTX 4090 crack time estimator</p>
+
         <input type="password" id="password" placeholder="type password here...">
+
+        <div class="stats">
+            <div class="stats-line">entropy: <span id="entropy">0 bits</span></div>
+            <div class="stats-line">length: <span id="length">0</span></div>
+        </div>
     </div>
+
+    <script>
+        const passwordInput = document.getElementById('password');
+        const entropyDisplay = document.getElementById('entropy');
+        const lengthDisplay = document.getElementById('length');
+
+        passwordInput.addEventListener('input', (e) => {
+            const password = e.target.value;
+            
+            if (!password) {
+                entropyDisplay.textContent = '0 bits';
+                lengthDisplay.textContent = '0';
+                return;
+            }
+
+            // calculate shannon entropy
+            let poolSize = 0;
+            if (/[a-z]/.test(password)) poolSize += 26;
+            if (/[A-Z]/.test(password)) poolSize += 26;
+            if (/[0-9]/.test(password)) poolSize += 10;
+            if (/[^a-zA-Z0-9]/.test(password)) poolSize += 32;
+
+            const entropy = password.length * Math.log2(poolSize);
+            
+            entropyDisplay.textContent = `${Math.round(entropy)} bits`;
+            lengthDisplay.textContent = password.length;
+        });
+    </script>
 </body>
 </html>
