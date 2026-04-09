@@ -38,7 +38,8 @@
             font-size: 13px;
         }
 
-        input[type="password"] {
+        input[type="password"],
+        input[type="text"] {
             width: 100%;
             padding: 10px;
             font-size: 16px;
@@ -46,8 +47,43 @@
             background: #1a1a1a;
             color: #00ff00;
             font-family: 'Courier New', monospace;
+        }
+
+        .toggle-btn {
+            background: #1a1a1a;
+            border: 1px solid #00ff00;
+            color: #00ff00;
+            padding: 8px 15px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            margin-top: 5px;
+            margin-bottom: 20px;
+            font-size: 12px;
+        }
+
+        .toggle-btn:hover {
+            background: #00ff00;
+            color: #1a1a1a;
+        }
+
+        .strength-bar-container {
+            background: #1a1a1a;
+            border: 1px solid #444;
+            height: 30px;
             margin-bottom: 20px;
         }
+
+        .strength-bar {
+            height: 100%;
+            width: 0%;
+            transition: width 0.2s;
+        }
+
+        .strength-bar.weak { background: #ff4444; }
+        .strength-bar.fair { background: #ff9800; }
+        .strength-bar.good { background: #ffc107; }
+        .strength-bar.strong { background: #4caf50; }
+        .strength-bar.very-strong { background: #00ff00; }
 
         .stats {
             background: #1a1a1a;
@@ -65,6 +101,29 @@
         .stats-line span {
             color: #888;
         }
+
+        .feedback {
+            background: #1a1a1a;
+            border: 1px solid #444;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-size: 13px;
+        }
+
+        .feedback-line {
+            margin: 5px 0;
+            padding-left: 15px;
+        }
+
+        .feedback-line.good::before {
+            content: "[✓] ";
+            color: #00ff00;
+        }
+
+        .feedback-line.bad::before {
+            content: "[✗] ";
+            color: #ff4444;
+        }
     </style>
 </head>
 <body>
@@ -73,31 +132,52 @@
         <p class="subtitle">entropy calc + RTX 4090 crack time estimator</p>
 
         <input type="password" id="password" placeholder="type password here...">
+        <button class="toggle-btn" onclick="toggleVisibility()">show/hide</button>
+
+        <div class="strength-bar-container">
+            <div class="strength-bar" id="strengthBar"></div>
+        </div>
 
         <div class="stats">
             <div class="stats-line">entropy: <span id="entropy">0 bits</span></div>
             <div class="stats-line">crack time (RTX 4090): <span id="crackTime">instant</span></div>
             <div class="stats-line">length: <span id="length">0</span></div>
         </div>
+
+        <div class="feedback" id="feedback">
+            <div class="feedback-line">enter password to start...</div>
+        </div>
     </div>
 
     <script>
         const passwordInput = document.getElementById('password');
+        const strengthBar = document.getElementById('strengthBar');
         const entropyDisplay = document.getElementById('entropy');
         const crackTimeDisplay = document.getElementById('crackTime');
         const lengthDisplay = document.getElementById('length');
+        const feedbackContainer = document.getElementById('feedback');
+
+        let isVisible = false;
+
+        function toggleVisibility() {
+            isVisible = !isVisible;
+            passwordInput.type = isVisible ? 'text' : 'password';
+        }
 
         passwordInput.addEventListener('input', (e) => {
             const password = e.target.value;
             
             if (!password) {
+                strengthBar.style.width = '0%';
+                strengthBar.className = 'strength-bar';
                 entropyDisplay.textContent = '0 bits';
                 crackTimeDisplay.textContent = 'instant';
                 lengthDisplay.textContent = '0';
+                feedbackContainer.innerHTML = '<div class="feedback-line">enter password to start...</div>';
                 return;
             }
 
-            // calculate shannon entropy
+            // calculate entropy
             let poolSize = 0;
             if (/[a-z]/.test(password)) poolSize += 26;
             if (/[A-Z]/.test(password)) poolSize += 26;
@@ -106,7 +186,7 @@
 
             const entropy = password.length * Math.log2(poolSize);
             
-            // RTX 4090 does ~100 billion MD5 hashes per second
+            // crack time
             const hashesPerSecond = 100_000_000_000;
             const combinations = Math.pow(2, entropy);
             const seconds = combinations / hashesPerSecond;
@@ -119,10 +199,60 @@
             else if (seconds < 31536000) crackTime = `${Math.round(seconds / 86400)} days`;
             else if (seconds < 31536000 * 100) crackTime = `${Math.round(seconds / 31536000)} years`;
             else crackTime = `${(seconds / 31536000).toExponential(2)} years`;
-            
+
+            // strength bar
+            let strength = 'weak';
+            let percentage = 0;
+
+            if (entropy < 28) {
+                strength = 'weak';
+                percentage = (entropy / 28) * 20;
+            } else if (entropy < 36) {
+                strength = 'fair';
+                percentage = 20 + ((entropy - 28) / 8) * 20;
+            } else if (entropy < 50) {
+                strength = 'good';
+                percentage = 40 + ((entropy - 36) / 14) * 20;
+            } else if (entropy < 64) {
+                strength = 'strong';
+                percentage = 60 + ((entropy - 50) / 14) * 20;
+            } else {
+                strength = 'very-strong';
+                percentage = 80 + Math.min(((entropy - 64) / 36) * 20, 20);
+            }
+
+            strengthBar.style.width = `${percentage}%`;
+            strengthBar.className = `strength-bar ${strength}`;
+
+            // update displays
             entropyDisplay.textContent = `${Math.round(entropy)} bits`;
             crackTimeDisplay.textContent = crackTime;
             lengthDisplay.textContent = password.length;
+
+            // feedback
+            let feedbackHTML = '';
+            
+            feedbackHTML += `<div class="feedback-line ${password.length >= 12 ? 'good' : 'bad'}">
+                length ${password.length >= 12 ? 'ok' : 'too short (need 12+)'}
+            </div>`;
+
+            feedbackHTML += `<div class="feedback-line ${/[a-z]/.test(password) ? 'good' : 'bad'}">
+                lowercase
+            </div>`;
+
+            feedbackHTML += `<div class="feedback-line ${/[A-Z]/.test(password) ? 'good' : 'bad'}">
+                uppercase
+            </div>`;
+
+            feedbackHTML += `<div class="feedback-line ${/[0-9]/.test(password) ? 'good' : 'bad'}">
+                numbers
+            </div>`;
+
+            feedbackHTML += `<div class="feedback-line ${/[^a-zA-Z0-9]/.test(password) ? 'good' : 'bad'}">
+                special chars
+            </div>`;
+
+            feedbackContainer.innerHTML = feedbackHTML;
         });
     </script>
 </body>
