@@ -76,6 +76,7 @@
 
         <div class="stats">
             <div class="stats-line">entropy: <span id="entropy">0 bits</span></div>
+            <div class="stats-line">crack time (RTX 4090): <span id="crackTime">instant</span></div>
             <div class="stats-line">length: <span id="length">0</span></div>
         </div>
     </div>
@@ -83,6 +84,7 @@
     <script>
         const passwordInput = document.getElementById('password');
         const entropyDisplay = document.getElementById('entropy');
+        const crackTimeDisplay = document.getElementById('crackTime');
         const lengthDisplay = document.getElementById('length');
 
         passwordInput.addEventListener('input', (e) => {
@@ -90,6 +92,7 @@
             
             if (!password) {
                 entropyDisplay.textContent = '0 bits';
+                crackTimeDisplay.textContent = 'instant';
                 lengthDisplay.textContent = '0';
                 return;
             }
@@ -103,7 +106,22 @@
 
             const entropy = password.length * Math.log2(poolSize);
             
+            // RTX 4090 does ~100 billion MD5 hashes per second
+            const hashesPerSecond = 100_000_000_000;
+            const combinations = Math.pow(2, entropy);
+            const seconds = combinations / hashesPerSecond;
+
+            let crackTime;
+            if (seconds < 1) crackTime = 'instant';
+            else if (seconds < 60) crackTime = `${Math.round(seconds)}s`;
+            else if (seconds < 3600) crackTime = `${Math.round(seconds / 60)}m`;
+            else if (seconds < 86400) crackTime = `${Math.round(seconds / 3600)}h`;
+            else if (seconds < 31536000) crackTime = `${Math.round(seconds / 86400)} days`;
+            else if (seconds < 31536000 * 100) crackTime = `${Math.round(seconds / 31536000)} years`;
+            else crackTime = `${(seconds / 31536000).toExponential(2)} years`;
+            
             entropyDisplay.textContent = `${Math.round(entropy)} bits`;
+            crackTimeDisplay.textContent = crackTime;
             lengthDisplay.textContent = password.length;
         });
     </script>
