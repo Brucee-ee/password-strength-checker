@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Password Strength Checker</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1a1a1a;
+            color: #f0f0f0;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .container {
+            background: #2d2d2d;
+            border: 2px solid #00ff00;
+            padding: 30px;
+            border-radius: 5px;
+        }
+
+        h1 {
+            color: #00ff00;
+            margin-bottom: 5px;
+            font-size: 24px;
+            font-weight: normal;
+        }
+
+        h1::before {
+            content: ">> ";
+        }
+
+        input[type="password"] {
+            width: 100%;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #00ff00;
+            background: #1a1a1a;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Password Strength Checker</h1>
+        <input type="password" id="password" placeholder="type password here...">
+    </div>
+</body>
+</html>
